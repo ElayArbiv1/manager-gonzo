@@ -1,0 +1,10 @@
+{
+  "name": "manager-gonzo",
+  "private": true,
+  "type": "module",
+  "description": "Shared shopping list for the new apartment (Elay & Haim), deployed on Netlify",
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.9.0",
+    "@netlify/blobs": "11.1.7"
+  }
+}
