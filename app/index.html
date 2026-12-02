@@ -1,0 +1,588 @@
+<title>קניות לדירה</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700&family=Assistant:wght@400;600;700&display=swap">
+<style>
+/* Layout: one narrow column, sticky header with tabs, a bottom action bar for "add" and "scan". */
+:root {
+  --bg: #f3f5f1;
+  --surface: #ffffff;
+  --sunk: #e8ece5;
+  --ink: #1c2420;
+  --muted: #5f6b64;
+  --line: #d6ddd3;
+  --accent: #1f6f55;
+  --accent-ink: #ffffff;
+  --elay: #3f55c9;
+  --elay-soft: #e4e8fb;
+  --haim: #b8620f;
+  --haim-soft: #fbecd9;
+  --shared: #1f6f55;
+  --shared-soft: #dcefe6;
+  --danger: #b3261e;
+  --font-display: "Rubik", "Assistant", system-ui, sans-serif;
+  --font-body: "Assistant", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --radius: 12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141916; --surface: #1d2420; --sunk: #252e29; --ink: #e8eee9; --muted: #9aa7a0;
+    --line: #313b35; --accent: #5cc39c; --accent-ink: #0d1a14;
+    --elay: #9eabf5; --elay-soft: #283058; --haim: #f0a65a; --haim-soft: #4a321a;
+    --shared: #5cc39c; --shared-soft: #1d3d31; --danger: #ff8a80; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141916; --surface: #1d2420; --sunk: #252e29; --ink: #e8eee9; --muted: #9aa7a0;
+  --line: #313b35; --accent: #5cc39c; --accent-ink: #0d1a14;
+  --elay: #9eabf5; --elay-soft: #283058; --haim: #f0a65a; --haim-soft: #4a321a;
+  --shared: #5cc39c; --shared-soft: #1d3d31; --danger: #ff8a80; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.45; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap { max-width: 640px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 120px; }
+header { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 14px 8px; }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: 1.6rem; margin: 0; letter-spacing: -0.01em; }
+.sub { color: var(--muted); font-size: .9rem; margin: 2px 0 10px; }
+.tabs { display: flex; gap: 6px; background: var(--sunk); padding: 4px; border-radius: 999px; }
+.tabs button { flex: 1; border: 0; background: transparent; color: var(--muted); font: 600 .95rem var(--font-body); padding: 8px 10px; border-radius: 999px; cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.notice { background: var(--haim-soft); color: var(--ink); border-radius: var(--radius); padding: 10px 12px; font-size: .92rem; margin-top: 10px; }
+.filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0 6px; }
+.chip { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 4px 12px; font: 600 .88rem var(--font-body); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.section-title { font-family: var(--font-display); font-weight: 500; font-size: .95rem; color: var(--muted); margin: 18px 0 6px; display: flex; justify-content: space-between; align-items: baseline; }
+.list { display: flex; flex-direction: column; background: var(--surface); border-radius: var(--radius); border: 1px solid var(--line); overflow: hidden; }
+.row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); min-height: 56px; }
+.row:first-child { border-top: 0; }
+.check { width: 26px; height: 26px; flex: none; border-radius: 8px; border: 2px solid var(--line); background: var(--surface); cursor: pointer; display: grid; place-items: center; color: var(--accent-ink); }
+.check[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+.row .name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.row.done .name { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line); }
+.row .price { font-variant-numeric: tabular-nums; color: var(--muted); font-size: .9rem; white-space: nowrap; }
+.owner { border: 0; border-radius: 999px; padding: 3px 10px; font: 700 .8rem var(--font-body); cursor: pointer; white-space: nowrap; }
+.owner.shared { background: var(--shared-soft); color: var(--shared); }
+.owner.elay { background: var(--elay-soft); color: var(--elay); }
+.owner.haim { background: var(--haim-soft); color: var(--haim); }
+.qty { display: flex; align-items: center; gap: 2px; background: var(--sunk); border-radius: 999px; }
+.qty button { width: 28px; height: 28px; border: 0; background: transparent; color: var(--ink); font-size: 1.1rem; cursor: pointer; border-radius: 999px; }
+.qty span { min-width: 22px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 700; font-size: .9rem; }
+.del { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 1.1rem; padding: 4px 6px; border-radius: 8px; white-space: nowrap; }
+.del.arm { color: var(--danger); font-size: .8rem; font-weight: 700; background: var(--haim-soft); }
+.empty { padding: 22px 16px; text-align: center; color: var(--muted); }
+.empty strong { display: block; color: var(--ink); font-family: var(--font-display); font-weight: 500; margin-bottom: 4px; }
+
+.bar { position: fixed; inset: auto 0 0; z-index: 6; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); padding-top: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.bar form { max-width: 640px; margin: 0 auto; display: flex; gap: 8px; align-items: center; }
+.bar input[type="text"] { flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 10px; padding: 10px 12px; font: 1rem var(--font-body); }
+.btn { border: 0; background: var(--accent); color: var(--accent-ink); font: 700 .95rem var(--font-body); padding: 10px 14px; border-radius: 10px; cursor: pointer; white-space: nowrap; }
+.btn.ghost { background: var(--sunk); color: var(--ink); }
+.btn:disabled { opacity: .5; cursor: default; }
+.owner-pick { display: flex; gap: 4px; }
+.owner-pick .owner { opacity: .45; }
+.owner-pick .owner[aria-pressed="true"] { opacity: 1; outline: 2px solid currentColor; outline-offset: -2px; }
+.add-extra { max-width: 640px; margin: 8px auto 0; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+
+.scan-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; padding: 14px; font-size: 1rem; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 120px; }
+.field label { font-size: .8rem; color: var(--muted); font-weight: 600; letter-spacing: .02em; }
+.field input, .field select { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 8px 10px; font: 1rem var(--font-body); width: 100%; }
+.fields { display: flex; gap: 10px; flex-wrap: wrap; }
+.rline { display: grid; grid-template-columns: 1fr 92px; gap: 6px 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+.rline:first-of-type { border-top: 0; }
+.rline input { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 6px 8px; font: 1rem var(--font-body); width: 100%; min-width: 0; }
+.rline input.num { text-align: left; direction: ltr; font-variant-numeric: tabular-nums; }
+.rline .meta { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; font-size: .82rem; color: var(--muted); }
+.match { font-weight: 600; }
+.match.hit { color: var(--accent); }
+.sumline { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; font-weight: 700; padding-top: 10px; border-top: 2px solid var(--ink); }
+.warn { color: var(--haim); font-size: .88rem; }
+.status { display: flex; gap: 10px; align-items: center; color: var(--muted); }
+.spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin 1s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+.preview { max-height: 180px; border-radius: 8px; object-fit: cover; width: 100%; }
+
+.totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tot { border-radius: 10px; padding: 10px; }
+.tot small { display: block; font-size: .78rem; font-weight: 700; letter-spacing: .02em; }
+.tot b { font-family: var(--font-display); font-size: 1.25rem; font-variant-numeric: tabular-nums; font-weight: 700; }
+.tot.elay { background: var(--elay-soft); color: var(--elay); }
+.tot.haim { background: var(--haim-soft); color: var(--haim); }
+.tot.shared { background: var(--shared-soft); color: var(--shared); }
+.balance { margin-top: 10px; font-weight: 700; font-size: 1.05rem; }
+.split { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--sunk); margin: 10px 0 6px; }
+.split i { display: block; height: 100%; }
+.split .elay { background: var(--elay); } .split .haim { background: var(--haim); } .split .shared { background: var(--shared); }
+.trip-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.trip-head h3 { margin: 0; font-family: var(--font-display); font-weight: 500; font-size: 1.1rem; overflow-wrap: anywhere; }
+.trip-head .amt { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.trip-meta { color: var(--muted); font-size: .88rem; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-inline-end: 5px; background: currentColor; }
+.legend .elay { color: var(--elay); } .legend .haim { color: var(--haim); } .legend .shared { color: var(--shared); }
+.legend b { color: var(--ink); font-weight: 600; }
+.share { margin-top: 8px; padding: 8px 10px; background: var(--sunk); border-radius: 8px; font-size: .92rem; font-variant-numeric: tabular-nums; }
+details summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: .9rem; margin-top: 8px; }
+.tline { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: .92rem; }
+.tline .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tline .p { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.toast { position: fixed; z-index: 20; left: 50%; transform: translateX(-50%); bottom: calc(90px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 999px; font-weight: 600; font-size: .92rem; max-width: calc(100% - 32px); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+
+<div dir="rtl" lang="he">
+  <div class="wrap">
+    <header>
+      <h1>קניות לדירה</h1>
+      <p class="sub" id="sub">איליי וחיים · רשימה משותפת</p>
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-list" aria-selected="true">רשימה</button>
+        <button role="tab" id="tab-scan" aria-selected="false">סריקת קבלה</button>
+        <button role="tab" id="tab-sum" aria-selected="false">סיכום עלויות</button>
+      </div>
+      <div class="notice" id="notice" hidden></div>
+    </header>
+
+    <main>
+      <section id="view-list">
+        <div class="filters" id="filters"></div>
+        <div class="section-title"><span>לקנות</span><span id="open-count"></span></div>
+        <div class="list" id="open-list"></div>
+        <div class="section-title"><span>נקנו</span><span id="done-count"></span></div>
+        <div class="list" id="done-list"></div>
+      </section>
+
+      <section id="view-scan" hidden>
+        <div id="scan-start">
+          <p class="sub" style="margin-top:14px">צלמו את הקבלה. Claude יקרא את השורות, יתאים אותן לפריטים ברשימה וישייך כל מחיר לאיליי, לחיים או למשותף לפי הפריט. לפני השמירה אפשר לתקן הכול.</p>
+          <label class="btn scan-btn" id="scan-label" for="receipt-input">צילום / העלאת קבלה</label>
+          <input class="sr" type="file" id="receipt-input" accept="image/jpeg,image/png,image/webp,image/gif" capture="environment">
+          <p class="warn" id="scan-unavailable" hidden>סריקת קבלות לא זמינה בתצוגה הזו. פתחו את הדף ב-claude.ai כשאתם מחוברים.</p>
+        </div>
+        <div id="scan-work" class="stack" hidden style="margin-top:14px"></div>
+      </section>
+
+      <section id="view-sum" hidden>
+        <div id="sum-body" class="stack" style="margin-top:14px"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="bar" id="add-bar">
+    <form id="add-form" autocomplete="off">
+      <input type="text" id="add-name" placeholder="מה צריך לקנות?" aria-label="שם הפריט" maxlength="80">
+      <button class="btn" type="submit" id="add-btn">הוספה</button>
+    </form>
+    <div class="add-extra">
+      <div class="owner-pick" id="add-owner"></div>
+      <div class="qty" aria-label="כמות"><button type="button" id="add-minus" aria-label="פחות">−</button><span id="add-qty">1</span><button type="button" id="add-plus" aria-label="יותר">+</button></div>
+    </div>
+  </div>
+  <div class="toast" id="toast" hidden></div>
+</div>
+
+<script>
+(() => {
+  const OWNERS = ["shared", "elay", "haim"];
+  const LABEL = { shared: "משותף", elay: "איליי", haim: "חיים" };
+  const nis = new Intl.NumberFormat("he-IL", { style: "currency", currency: "ILS", maximumFractionDigits: 2 });
+  const money = (n) => nis.format(Math.round((Number(n) || 0) * 100) / 100);
+  const $ = (id) => document.getElementById(id);
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else if (k === "class") el.className = v;
+      else el.setAttribute(k, v === true ? "" : v);
+    }
+    for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid);
+    return el;
+  }
+  const nextOwner = (o) => OWNERS[(OWNERS.indexOf(o) + 1) % OWNERS.length];
+  const ownerOf = (o) => (OWNERS.includes(o) ? o : "shared");
+
+  let db = null, sample = null;
+  let items = [], trips = [];
+  let itemsLoaded = false, tripsLoaded = false;
+  let filter = "all";
+  let addOwner = "shared", addQty = 1;
+  let armedDelete = null;
+  let tab = "list";
+
+  // ---------- toast ----------
+  let toastTimer;
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 2600);
+  }
+  function notice(msg) { const n = $("notice"); n.textContent = msg || ""; n.hidden = !msg; }
+
+  // ---------- tabs ----------
+  function setTab(t) {
+    tab = t;
+    for (const k of ["list", "scan", "sum"]) {
+      $("tab-" + k).setAttribute("aria-selected", String(k === t));
+      $("view-" + k).hidden = k !== t;
+    }
+    $("add-bar").hidden = t !== "list";
+    try { localStorage.setItem("tab", t); } catch {}
+  }
+  $("tab-list").onclick = () => setTab("list");
+  $("tab-scan").onclick = () => setTab("scan");
+  $("tab-sum").onclick = () => setTab("sum");
+
+  // ---------- add bar ----------
+  function renderAddOwner() {
+    const box = $("add-owner"); box.replaceChildren();
+    for (const o of OWNERS) box.append(h("button", { type: "button", class: "owner " + o, "aria-pressed": String(o === addOwner), onclick: () => { addOwner = o; renderAddOwner(); } }, LABEL[o]));
+  }
+  $("add-minus").onclick = () => { addQty = Math.max(1, addQty - 1); $("add-qty").textContent = addQty; };
+  $("add-plus").onclick = () => { addQty = Math.min(99, addQty + 1); $("add-qty").textContent = addQty; };
+  $("add-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = $("add-name").value.trim();
+    if (!name) return;
+    if (!db) return toast("אין חיבור לשמירה המשותפת");
+    $("add-btn").disabled = true;
+    try {
+      await db.collection("items").add({ name, qty: addQty, owner: addOwner, done: false, price: null, tripId: null, createdAt: Date.now() });
+      $("add-name").value = ""; addQty = 1; $("add-qty").textContent = "1"; addOwner = "shared"; renderAddOwner();
+      $("add-name").focus();
+    } catch (err) { writeError(err); }
+    finally { $("add-btn").disabled = false; }
+  });
+
+  function writeError(err) {
+    if (err && err.code === "invalid_argument") notice("אין לכם הרשאה לשנות את הרשימה. בקשו מבעל הדף לשתף אתכם כ-Contributor או Editor.");
+    else if (err && err.code === "quota_exceeded") toast("נגמר המקום במסד הנתונים. מחקו קניות ישנות.");
+    else toast("השמירה נכשלה. נסו שוב.");
+  }
+  async function updateItem(id, patch) {
+    try { await db.collection("items").doc(id).update(patch); } catch (err) { writeError(err); }
+  }
+
+  // ---------- list view ----------
+  function renderFilters() {
+    const box = $("filters"); box.replaceChildren();
+    const opts = [["all", "הכל"], ...OWNERS.map((o) => [o, LABEL[o]])];
+    for (const [k, l] of opts) box.append(h("button", { class: "chip", "aria-pressed": String(filter === k), onclick: () => { filter = k; renderList(); } }, l));
+  }
+  function itemRow(it) {
+    const owner = ownerOf(it.owner);
+    const armed = armedDelete === it.id;
+    return h("div", { class: "row" + (it.done ? " done" : "") },
+      h("button", { class: "check", role: "checkbox", "aria-checked": String(!!it.done), "aria-label": (it.done ? "החזרה לרשימה: " : "סימון כנקנה: ") + it.name,
+        onclick: () => updateItem(it.id, it.done ? { done: false } : { done: true }) }, it.done ? "✓" : ""),
+      h("span", { class: "name" }, it.name),
+      it.price != null ? h("span", { class: "price" }, money(it.price)) : null,
+      it.done ? h("span", { class: "price" }, "×" + (it.qty || 1)) :
+        h("div", { class: "qty" },
+          h("button", { "aria-label": "פחות", onclick: () => (it.qty || 1) > 1 && updateItem(it.id, { qty: (it.qty || 1) - 1 }) }, "−"),
+          h("span", {}, String(it.qty || 1)),
+          h("button", { "aria-label": "יותר", onclick: () => updateItem(it.id, { qty: Math.min(99, (it.qty || 1) + 1) }) }, "+")),
+      h("button", { class: "owner " + owner, title: "החלפת שיוך", onclick: () => updateItem(it.id, { owner: nextOwner(owner) }) }, LABEL[owner]),
+      h("button", { class: "del" + (armed ? " arm" : ""), "aria-label": "מחיקה",
+        onclick: async () => {
+          if (!armed) { armedDelete = it.id; renderList(); setTimeout(() => { if (armedDelete === it.id) { armedDelete = null; renderList(); } }, 3000); return; }
+          armedDelete = null;
+          try { await db.collection("items").doc(it.id).delete(); } catch (err) { writeError(err); }
+        } }, armed ? "למחוק?" : "×"));
+  }
+  function renderList() {
+    renderFilters();
+    const shown = items.filter((i) => filter === "all" || ownerOf(i.owner) === filter);
+    const open = shown.filter((i) => !i.done).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    const done = shown.filter((i) => i.done).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    $("open-count").textContent = open.length ? open.length + " פריטים" : "";
+    $("done-count").textContent = done.length ? done.length + " פריטים" : "";
+    const ol = $("open-list"), dl = $("done-list");
+    ol.replaceChildren(); dl.replaceChildren();
+    if (!itemsLoaded) ol.append(h("div", { class: "empty" }, h("strong", {}, "טוען את הרשימה…"), "הרשימה המשותפת תופיע כאן."));
+    else if (!open.length) ol.append(h("div", { class: "empty" }, h("strong", {}, filter === "all" ? "הרשימה ריקה" : "אין פריטים ל" + LABEL[filter]), "הוסיפו פריט בשורה למטה, למשל ״סבון כלים״ או ״מנורת לילה״."));
+    else open.forEach((i) => ol.append(itemRow(i)));
+    if (itemsLoaded && !done.length) dl.append(h("div", { class: "empty" }, "פריטים שסימנתם או שנסרקו מקבלה יופיעו כאן."));
+    else done.forEach((i) => dl.append(itemRow(i)));
+    const openAll = items.filter((i) => !i.done).length;
+    $("sub").textContent = itemsLoaded ? `איליי וחיים · ${openAll} פריטים לקנות` : "איליי וחיים · רשימה משותפת";
+  }
+
+  // ---------- receipt scanning ----------
+  let scanCtl = null;
+  let draft = null; // {store,date,total,paidBy,lines:[{name,qty,price,owner,itemId}]}
+
+  async function shrink(file) {
+    try {
+      const bmp = await createImageBitmap(file);
+      const scale = Math.min(1, 2200 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+      c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+      return await new Promise((res) => c.toBlob((b) => res(b || file), "image/jpeg", 0.88));
+    } catch { return file; }
+  }
+
+  $("receipt-input").addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!sample) return toast("סריקה לא זמינה כאן");
+    const work = $("scan-work");
+    $("scan-start").hidden = true; work.hidden = false;
+    const url = URL.createObjectURL(file);
+    scanCtl = new AbortController();
+    work.replaceChildren(
+      h("img", { class: "preview", src: url, alt: "הקבלה שצולמה" }),
+      h("div", { class: "card status" }, h("div", { class: "spinner" }), h("span", { id: "scan-status" }, "Claude קורא את הקבלה… זה לוקח בדרך כלל עד דקה.")),
+      h("button", { class: "btn ghost", onclick: () => scanCtl && scanCtl.abort() }, "ביטול"));
+    const candidates = items.filter((i) => i.price == null && !i.tripId);
+    const listText = candidates.length ? candidates.map((i) => `${i.id} | ${i.name} | ${i.qty || 1}`).join("\n") : "(none)";
+    const prompt = `This image is a store receipt from Israel (usually Hebrew, prices in ILS ₪).
+Extract every purchased product line.
+Rules:
+- "price" is the final amount paid for that line, in ILS: line total (unit price × quantity) minus any discount lines that belong to it ("הנחה", "מבצע"), plus any bottle deposit ("פיקדון") for it. Do not list discount or deposit lines separately.
+- Skip lines that are not products: subtotal, total, VAT (מע"מ), payment method, change, club points, cashier, etc.
+- "qty" is the number of units; for items sold by weight use 1.
+- "name" is the product name, cleaned up and readable, in the receipt's language.
+- If the receipt shows a final total to pay, put it in "total". Put the store name in "store" and the purchase date in "date" as YYYY-MM-DD, or null if unreadable.
+
+Our shopping list (id | name | qty) of items still waiting to be bought:
+${listText}
+
+For each receipt line, if it is clearly the same product as one of the list items (allow different wording, brand names, singular/plural), set "itemId" to that list id; otherwise null. Use each list id at most once.
+
+Reply with only JSON in this shape:
+{"store": "שופרסל", "date": "2026-12-01", "total": 123.4, "lines": [{"name": "חלב 3%", "qty": 2, "price": 13.8, "itemId": "abc123"}]}`;
+    try {
+      const img = await shrink(file);
+      const res = await sample.json(prompt, { images: img, signal: scanCtl.signal });
+      if (!res || !Array.isArray(res.lines)) throw { code: "invalid_json" };
+      const byId = new Map(items.map((i) => [i.id, i]));
+      const used = new Set();
+      draft = {
+        store: typeof res.store === "string" ? res.store.slice(0, 60) : "",
+        date: /^\d{4}-\d{2}-\d{2}$/.test(res.date || "") ? res.date : new Date().toISOString().slice(0, 10),
+        total: Number.isFinite(Number(res.total)) && res.total != null ? Number(res.total) : null,
+        paidBy: "elay",
+        lines: res.lines.map((l) => {
+          let itemId = typeof l.itemId === "string" && byId.has(l.itemId) && !used.has(l.itemId) ? l.itemId : null;
+          if (itemId) used.add(itemId);
+          const it = itemId ? byId.get(itemId) : null;
+          return { name: String(l.name || "").slice(0, 80) || "פריט", qty: Math.max(1, Math.round(Number(l.qty) || 1)), price: Math.round((Number(l.price) || 0) * 100) / 100, itemId, owner: it ? ownerOf(it.owner) : "shared" };
+        }),
+      };
+      URL.revokeObjectURL(url);
+      renderDraft();
+    } catch (err) {
+      URL.revokeObjectURL(url);
+      const code = err && err.code;
+      if (code === "cancelled") return resetScan();
+      const msg = {
+        not_granted: "לא אושרה גישה ל-Claude, אז אי אפשר לסרוק קבלות בתצוגה הזו.",
+        sampling_disabled: "Claude לא זמין בחשבון הזה.",
+        images_unavailable: "התצוגה הזו לא יכולה לשלוח תמונות ל-Claude.",
+        image_rejected: "התמונה לא נקראה. נסו תמונה אחרת בפורמט JPG או PNG.",
+        rate_limited: "יותר מדי בקשות כרגע. נסו שוב בעוד כמה דקות.",
+        invalid_json: "לא הצלחתי לקרוא את הקבלה. נסו לצלם שוב, ישר ובאור טוב.",
+        refused: "לא הצלחתי לקרוא את התמונה הזו. נסו תמונה אחרת.",
+      }[code] || "משהו השתבש בקריאת הקבלה. נסו שוב.";
+      $("scan-work").replaceChildren(h("div", { class: "card" }, h("p", { class: "warn", style: "margin:0 0 10px" }, msg), h("button", { class: "btn", onclick: resetScan }, "חזרה")));
+    }
+  });
+
+  function resetScan() {
+    draft = null; scanCtl = null;
+    $("scan-work").hidden = true; $("scan-work").replaceChildren();
+    $("scan-start").hidden = false;
+  }
+
+  function draftSum() { return draft.lines.reduce((s, l) => s + (Number(l.price) || 0), 0); }
+  function updateDraftSum() {
+    const el = $("draft-sum"); if (!el) return;
+    const sum = draftSum();
+    el.textContent = money(sum);
+    const w = $("draft-warn");
+    if (draft.total != null && Math.abs(draft.total - sum) > 0.5) { w.hidden = false; w.textContent = `סכום השורות שונה מהסכום בקבלה (${money(draft.total)}). בדקו את המחירים.`; }
+    else w.hidden = true;
+    const by = splitOf(draft.lines);
+    $("draft-split").textContent = `איליי ${money(by.elay)} · חיים ${money(by.haim)} · משותף ${money(by.shared)}`;
+  }
+
+  function renderDraft() {
+    const byId = new Map(items.map((i) => [i.id, i]));
+    const work = $("scan-work"); work.replaceChildren();
+    const head = h("div", { class: "card stack" },
+      h("div", { class: "fields" },
+        h("div", { class: "field" }, h("label", { for: "d-store" }, "חנות"), h("input", { id: "d-store", value: draft.store, oninput: (e) => (draft.store = e.target.value) })),
+        h("div", { class: "field" }, h("label", { for: "d-date" }, "תאריך"), h("input", { id: "d-date", type: "date", value: draft.date, oninput: (e) => (draft.date = e.target.value) }))),
+      h("div", { class: "field" }, h("label", {}, "מי שילם?"),
+        h("div", { class: "owner-pick", id: "d-paid" })));
+    work.append(head);
+    const paid = head.querySelector("#d-paid");
+    const renderPaid = () => { paid.replaceChildren(); for (const o of ["elay", "haim"]) paid.append(h("button", { type: "button", class: "owner " + o, "aria-pressed": String(draft.paidBy === o), onclick: () => { draft.paidBy = o; renderPaid(); } }, LABEL[o])); };
+    renderPaid();
+
+    const linesCard = h("div", { class: "card" }, h("div", { class: "section-title", style: "margin-top:0" }, h("span", {}, `${draft.lines.length} שורות בקבלה`), h("span", {}, "לחצו על השיוך כדי לשנות")));
+    draft.lines.forEach((l, idx) => {
+      const it = l.itemId ? byId.get(l.itemId) : null;
+      const ownerBtn = h("button", { type: "button", class: "owner " + l.owner, onclick: () => { l.owner = nextOwner(l.owner); ownerBtn.className = "owner " + l.owner; ownerBtn.textContent = LABEL[l.owner]; updateDraftSum(); } }, LABEL[l.owner]);
+      linesCard.append(h("div", { class: "rline" },
+        h("input", { id: "dl-name-" + idx, value: l.name, "aria-label": "שם", oninput: (e) => (l.name = e.target.value) }),
+        h("input", { id: "dl-price-" + idx, class: "num", inputmode: "decimal", value: String(l.price), "aria-label": "מחיר", oninput: (e) => { l.price = Number(String(e.target.value).replace(",", ".")) || 0; updateDraftSum(); } }),
+        h("div", { class: "meta" },
+          h("span", { class: "match" + (it ? " hit" : "") }, it ? "✓ מהרשימה: " + it.name : "חדש · יתווסף לרשימה כנקנה", l.qty > 1 ? ` · ×${l.qty}` : ""),
+          h("span", { style: "display:flex;gap:6px;align-items:center" }, ownerBtn,
+            h("button", { class: "del", "aria-label": "הסרת שורה", onclick: () => { draft.lines.splice(idx, 1); renderDraft(); } }, "×")))));
+    });
+    linesCard.append(
+      h("div", { class: "sumline" }, h("span", {}, "סה״כ"), h("span", { id: "draft-sum" })),
+      h("div", { class: "trip-meta", id: "draft-split", style: "margin-top:4px" }),
+      h("p", { class: "warn", id: "draft-warn", hidden: true }));
+    work.append(linesCard);
+    work.append(h("div", { style: "display:flex;gap:8px" },
+      h("button", { class: "btn", id: "save-trip", style: "flex:1", onclick: saveDraft }, "שמירת הקנייה"),
+      h("button", { class: "btn ghost", onclick: resetScan }, "ביטול")));
+    updateDraftSum();
+  }
+
+  async function saveDraft() {
+    if (!db || !draft) return;
+    if (!draft.lines.length) return toast("אין שורות לשמור");
+    const btn = $("save-trip"); btn.disabled = true; btn.textContent = "שומר…";
+    try {
+      const tripRef = db.collection("trips").doc();
+      const lines = [];
+      for (const l of draft.lines) {
+        const price = Math.round((Number(l.price) || 0) * 100) / 100;
+        const name = (l.name || "").trim() || "פריט";
+        let itemId = l.itemId;
+        if (itemId && items.some((i) => i.id === itemId)) {
+          await db.collection("items").doc(itemId).update({ done: true, price, owner: l.owner, tripId: tripRef.id });
+        } else {
+          const ref = await db.collection("items").add({ name, qty: l.qty || 1, owner: l.owner, done: true, price, tripId: tripRef.id, createdAt: Date.now() });
+          itemId = ref.id;
+        }
+        lines.push({ name, qty: l.qty || 1, price, owner: l.owner, itemId });
+      }
+      await tripRef.set({ store: (draft.store || "").trim() || "קנייה", date: draft.date, total: draft.total, paidBy: draft.paidBy, lines, createdAt: Date.now() });
+      resetScan();
+      toast("הקנייה נשמרה");
+      setTab("sum");
+    } catch (err) { writeError(err); btn.disabled = false; btn.textContent = "שמירת הקנייה"; }
+  }
+
+  // ---------- summary ----------
+  function splitOf(lines) {
+    const by = { elay: 0, haim: 0, shared: 0 };
+    for (const l of lines || []) by[ownerOf(l.owner)] += Number(l.price) || 0;
+    return by;
+  }
+  function sharesOf(by) { return { elay: by.elay + by.shared / 2, haim: by.haim + by.shared / 2 }; }
+
+  function renderSum() {
+    const body = $("sum-body"); body.replaceChildren();
+    if (!tripsLoaded) { body.append(h("div", { class: "card empty" }, h("strong", {}, "טוען קניות…"))); return; }
+    if (!trips.length) {
+      body.append(h("div", { class: "card empty" }, h("strong", {}, "עוד אין קניות"), "סרקו קבלה בלשונית ״סריקת קבלה״ וכאן תראו כמה עלתה כל קנייה ומה החלק של כל אחד."),
+        h("button", { class: "btn", onclick: () => setTab("scan") }, "לסריקת קבלה"));
+      return;
+    }
+    const all = { elay: 0, haim: 0, shared: 0 };
+    let haimOwesElay = 0; // positive: Haim owes Elay
+    for (const t of trips) {
+      const by = splitOf(t.lines); const sh = sharesOf(by);
+      all.elay += by.elay; all.haim += by.haim; all.shared += by.shared;
+      if (t.paidBy === "elay") haimOwesElay += sh.haim;
+      else if (t.paidBy === "haim") haimOwesElay -= sh.elay;
+    }
+    const allSh = sharesOf(all);
+    const totalAll = all.elay + all.haim + all.shared;
+    const bal = Math.round(haimOwesElay * 100) / 100;
+    body.append(h("div", { class: "card" },
+      h("div", { class: "trip-head" }, h("h3", {}, "כל הקניות"), h("span", { class: "amt" }, money(totalAll))),
+      h("div", { class: "trip-meta", style: "margin-bottom:10px" }, `${trips.length} קניות · המשותף מתחלק חצי-חצי`),
+      h("div", { class: "totals" },
+        h("div", { class: "tot elay" }, h("small", {}, "איליי סה״כ"), h("b", {}, money(allSh.elay))),
+        h("div", { class: "tot haim" }, h("small", {}, "חיים סה״כ"), h("b", {}, money(allSh.haim))),
+        h("div", { class: "tot shared" }, h("small", {}, "מזה משותף"), h("b", {}, money(all.shared)))),
+      h("div", { class: "balance" }, Math.abs(bal) < 0.01 ? "אתם מאוזנים" : bal > 0 ? `חיים חייב לאיליי ${money(bal)}` : `איליי חייב לחיים ${money(-bal)}`)));
+
+    const sorted = [...trips].sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.createdAt || 0) - (a.createdAt || 0));
+    for (const t of sorted) body.append(tripCard(t));
+  }
+
+  function tripCard(t) {
+    const by = splitOf(t.lines); const sh = sharesOf(by);
+    const sum = by.elay + by.haim + by.shared;
+    const pct = (v) => (sum > 0 ? (v / sum) * 100 : 0) + "%";
+    const dateTxt = t.date ? new Date(t.date + "T12:00:00").toLocaleDateString("he-IL", { day: "numeric", month: "long", year: "numeric" }) : "";
+    const lines = h("div", {});
+    (t.lines || []).forEach((l, idx) => {
+      const o = ownerOf(l.owner);
+      lines.append(h("div", { class: "tline" },
+        h("span", { class: "name" }, l.name, l.qty > 1 ? ` ×${l.qty}` : ""),
+        h("span", { class: "p" }, money(l.price)),
+        h("button", { class: "owner " + o, title: "החלפת שיוך", onclick: () => changeLineOwner(t, idx) }, LABEL[o])));
+    });
+    let armed = false;
+    const delBtn = h("button", { class: "del", onclick: async () => {
+      if (!armed) { armed = true; delBtn.textContent = "למחוק את הקנייה?"; delBtn.className = "del arm"; return; }
+      try { await db.collection("trips").doc(t.id).delete(); toast("הקנייה נמחקה"); } catch (err) { writeError(err); }
+    } }, "מחיקת קנייה");
+    return h("div", { class: "card" },
+      h("div", { class: "trip-head" }, h("h3", {}, t.store || "קנייה"), h("span", { class: "amt" }, money(sum))),
+      h("div", { class: "trip-meta" }, [dateTxt, t.paidBy ? "שילם: " + LABEL[t.paidBy] : ""].filter(Boolean).join(" · ")),
+      h("div", { class: "split", "aria-hidden": "true" }, h("i", { class: "elay", style: "width:" + pct(by.elay) }), h("i", { class: "haim", style: "width:" + pct(by.haim) }), h("i", { class: "shared", style: "width:" + pct(by.shared) })),
+      h("div", { class: "legend" },
+        h("span", { class: "elay" }, "איליי ", h("b", {}, money(by.elay))),
+        h("span", { class: "haim" }, "חיים ", h("b", {}, money(by.haim))),
+        h("span", { class: "shared" }, "משותף ", h("b", {}, money(by.shared)))),
+      h("div", { class: "share" }, `החלק של כל אחד (כולל חצי מהמשותף): איליי ${money(sh.elay)} · חיים ${money(sh.haim)}`),
+      t.total != null && Math.abs(t.total - sum) > 0.5 ? h("div", { class: "warn", style: "margin-top:6px" }, `בקבלה כתוב ${money(t.total)}`) : null,
+      h("details", {}, h("summary", {}, `פירוט ${(t.lines || []).length} פריטים`), lines, h("div", { style: "margin-top:8px" }, delBtn)));
+  }
+
+  async function changeLineOwner(t, idx) {
+    const lines = (t.lines || []).map((l) => ({ ...l }));
+    const l = lines[idx]; l.owner = nextOwner(ownerOf(l.owner));
+    try {
+      await db.collection("trips").doc(t.id).update({ lines });
+      if (l.itemId && items.some((i) => i.id === l.itemId)) await updateItem(l.itemId, { owner: l.owner });
+    } catch (err) { writeError(err); }
+  }
+
+  // ---------- boot ----------
+  try { const t = localStorage.getItem("tab"); if (t === "list" || t === "scan" || t === "sum") setTab(t); } catch {}
+  renderAddOwner(); renderList(); renderSum();
+
+  (async () => {
+    if (!window.claude || !claude.use) { notice("פתחו את הדף ב-claude.ai כדי שהרשימה תסתנכרן בין המכשירים."); $("scan-label").hidden = true; $("scan-unavailable").hidden = false; return; }
+    const [dbNs, sampleNs] = await Promise.all([claude.use("db"), claude.use("sample")]);
+    db = dbNs; sample = sampleNs;
+    if (sample) {
+      const caps = await sample.limits().catch(() => null);
+      if (!caps || !caps.images) sample = null;
+    }
+    if (!sample) { $("scan-label").hidden = true; $("scan-unavailable").hidden = false; }
+    if (!db) { notice("הרשימה המשותפת לא זמינה בתצוגה הזו. ודאו שאתם מחוברים ל-claude.ai."); itemsLoaded = tripsLoaded = true; renderList(); renderSum(); return; }
+
+    const slow = setTimeout(() => notice("החיבור לרשימה איטי. הנתונים יופיעו כשהחיבור יחזור."), 10000);
+    const fresh = (snap) => { if (!snap.metadata.fromCache) { clearTimeout(slow); notice(""); } };
+    const fail = (e) => { clearTimeout(slow); notice(e && e.code === "revoked" ? "הגישה לרשימה הוסרה." : "החיבור לרשימה נותק. רעננו את הדף."); };
+    db.collection("items").onSnapshot((snap) => {
+      items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      itemsLoaded = true; fresh(snap); renderList();
+    }, fail);
+    db.collection("trips").onSnapshot((snap) => {
+      trips = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      tripsLoaded = true; fresh(snap); renderSum();
+    }, fail);
+  })();
+})();
+</script>
