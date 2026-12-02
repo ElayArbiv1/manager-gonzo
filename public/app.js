@@ -38,8 +38,77 @@
     items = Object.entries(state.items).map(([id, v]) => ({ id, ...v }));
     trips = Object.entries(state.trips).map(([id, v]) => ({ id, ...v }));
     loaded = true;
+    buildPriceIndex();
     renderList();
     renderSum();
+    if (sheetItem) renderSheet();
+  }
+
+  // ---------- learned prices ----------
+  // Every saved receipt line teaches a unit price at a store. Lines are indexed under
+  // the shopping-list name they were matched to and under the receipt's own name, so
+  // the next time "חלב" is on the list we know what it cost and where.
+  const norm = (s) => String(s || "").toLowerCase().replace(/["'״׳`.,:;()\[\]\/\\\-–—_+*!?%]/g, " ").replace(/\s+/g, " ").trim();
+  let priceIndex = new Map(); // norm name -> [{store, unit, date, createdAt, name}]
+  function buildPriceIndex() {
+    priceIndex = new Map();
+    for (const t of trips) {
+      const storeName = (t.store || "").trim() || "קנייה";
+      for (const l of t.lines || []) {
+        const qty = Math.max(1, Number(l.qty) || 1);
+        const unit = (Number(l.price) || 0) / qty;
+        if (!(unit > 0)) continue;
+        const listName = l.listName || (l.itemId && state.items[l.itemId] ? state.items[l.itemId].name : "");
+        const entry = { store: storeName, unit, date: t.date || "", createdAt: t.createdAt || 0, name: l.name };
+        for (const key of new Set([norm(listName), norm(l.name)])) {
+          if (!key) continue;
+          if (!priceIndex.has(key)) priceIndex.set(key, []);
+          priceIndex.get(key).push(entry);
+        }
+      }
+    }
+  }
+  const newer = (a, b) => String(b.date).localeCompare(String(a.date)) || b.createdAt - a.createdAt;
+  /** Per-store summary for a list item: latest unit price, lowest ever, how many purchases. Cheapest-latest first. */
+  function pricesFor(name) {
+    const entries = priceIndex.get(norm(name));
+    if (!entries || !entries.length) return null;
+    const byStore = new Map();
+    for (const e of [...entries].sort(newer)) {
+      const s = byStore.get(e.store);
+      if (!s) byStore.set(e.store, { store: e.store, latest: e.unit, date: e.date, min: e.unit, count: 1, name: e.name });
+      else { s.min = Math.min(s.min, e.unit); s.count++; }
+    }
+    const stores = [...byStore.values()].sort((a, b) => a.latest - b.latest);
+    const last = [...entries].sort(newer)[0];
+    return { stores, last, cheapest: stores[0] };
+  }
+  const shortDate = (d) => (d ? new Date(d + "T12:00:00").toLocaleDateString("he-IL", { day: "numeric", month: "numeric", year: "2-digit" }) : "");
+
+  // Bottom panel listing what one item cost at each store.
+  let sheetItem = null;
+  function openSheet(id) { sheetItem = id; renderSheet(); $("sheet").hidden = false; $("sheet-close").focus(); }
+  function closeSheet() { sheetItem = null; $("sheet").hidden = true; }
+  $("sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") closeSheet(); });
+  $("sheet-close").onclick = closeSheet;
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && sheetItem) closeSheet(); });
+  function renderSheet() {
+    const it = state.items[sheetItem];
+    if (!it) return closeSheet();
+    const p = pricesFor(it.name);
+    const qty = it.qty || 1;
+    $("sheet-title").textContent = it.name;
+    const body = $("sheet-body"); body.replaceChildren();
+    if (!p) { body.append(h("p", { class: "empty" }, "עוד אין מחירים לפריט הזה. אחרי שתסרקו קבלה שהוא מופיע בה, המחיר יישמר כאן לפי חנות.")); return; }
+    body.append(h("p", { class: "trip-meta", style: "margin:0 0 8px" }, qty > 1 ? `מחיר ליחידה, ובסוגריים ל-${qty} יחידות כמו ברשימה` : "מחיר ליחידה לפי הקנייה האחרונה בכל חנות"));
+    p.stores.forEach((s, i) => {
+      body.append(h("div", { class: "pstore" + (i === 0 && p.stores.length > 1 ? " best" : "") },
+        h("div", { class: "pstore-main" },
+          h("b", {}, s.store),
+          i === 0 && p.stores.length > 1 ? h("span", { class: "badge" }, "הכי זול") : null,
+          h("div", { class: "trip-meta" }, [`עודכן ${shortDate(s.date)}`, s.count > 1 ? `${s.count} קניות · הכי נמוך ${money(s.min)}` : "", s.name && norm(s.name) !== norm(it.name) ? `בקבלה: ${s.name}` : ""].filter(Boolean).join(" · "))),
+        h("div", { class: "pstore-price" }, money(s.latest), qty > 1 ? h("small", {}, `(${money(s.latest * qty)})`) : null)));
+    });
   }
 
   // Same rules as the server, so edits show up instantly before the server answers.
@@ -191,7 +260,7 @@
     return h("div", { class: "row" + (it.done ? " done" : "") },
       h("button", { class: "check", role: "checkbox", "aria-checked": String(!!it.done), "aria-label": (it.done ? "החזרה לרשימה: " : "סימון כנקנה: ") + it.name,
         onclick: () => updateItem(it.id, { done: !it.done }) }, it.done ? "✓" : ""),
-      h("span", { class: "name" }, it.name),
+      nameCell(it),
       it.price != null ? h("span", { class: "price" }, money(it.price)) : null,
       it.done ? h("span", { class: "price" }, "×" + (it.qty || 1)) :
         h("div", { class: "qty" },
@@ -206,12 +275,29 @@
           send([{ type: "deleteItem", id: it.id }]);
         } }, armed ? "למחוק?" : "×"));
   }
+  // Item name, plus (when we've seen it on a receipt) a tappable line with the expected price and cheapest store.
+  function nameCell(it) {
+    const p = pricesFor(it.name);
+    if (!p) return h("span", { class: "name" }, it.name);
+    const qty = it.qty || 1;
+    const many = p.stores.length > 1 ? ` · ${p.stores.length} חנויות` : "";
+    const hint = it.done ? `מחירים${many || " ב" + p.cheapest.store} ‹` : `~${money(p.cheapest.latest * qty)} ב${p.cheapest.store}${many} ‹`;
+    return h("span", { class: "name" }, it.name,
+      h("button", { class: "phint", "aria-label": "מחירים לפי חנות: " + it.name, onclick: () => openSheet(it.id) }, hint));
+  }
+  function estimateOpen(list) {
+    let sum = 0, known = 0;
+    for (const it of list) { const p = pricesFor(it.name); if (p) { sum += p.cheapest.latest * (it.qty || 1); known++; } }
+    return { sum, known };
+  }
+
   function renderList() {
     renderFilters();
     const shown = items.filter((i) => filter === "all" || ownerOf(i.owner) === filter);
     const open = shown.filter((i) => !i.done).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
     const done = shown.filter((i) => i.done).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-    $("open-count").textContent = open.length ? open.length + " פריטים" : "";
+    const est = estimateOpen(open);
+    $("open-count").textContent = open.length ? open.length + " פריטים" + (est.known ? ` · הערכה ~${money(est.sum)}` + (est.known < open.length ? ` ל-${est.known} מהם` : "") : "") : "";
     $("done-count").textContent = done.length ? done.length + " פריטים" : "";
     const ol = $("open-list"), dl = $("done-list");
     ol.replaceChildren(); dl.replaceChildren();
@@ -355,12 +441,13 @@
       const price = Math.round((Number(l.price) || 0) * 100) / 100;
       const name = (l.name || "").trim() || "פריט";
       let itemId = l.itemId && state.items[l.itemId] ? l.itemId : null;
+      const listName = itemId ? state.items[itemId].name : name;
       if (itemId) ops.push({ type: "updateItem", id: itemId, data: { done: true, price, owner: l.owner, tripId } });
       else {
         itemId = newId();
         ops.push({ type: "addItem", id: itemId, data: { name, qty: l.qty || 1, owner: l.owner, done: true, price, tripId, createdAt: Date.now() } });
       }
-      return { name, qty: l.qty || 1, price, owner: l.owner, itemId };
+      return { name, qty: l.qty || 1, price, owner: l.owner, itemId, listName };
     });
     ops.push({ type: "addTrip", id: tripId, data: { store: (draft.store || "").trim() || "קנייה", date: draft.date, total: draft.total, paidBy: draft.paidBy, lines, createdAt: Date.now() } });
     resetScan();

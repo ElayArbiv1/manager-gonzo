@@ -39,7 +39,11 @@ function cleanItem(it, existing = {}) {
 }
 
 function cleanLine(l) {
-  return { name: str(l?.name, 80) || "פריט", qty: qty(l?.qty), price: num(l?.price) ?? 0, owner: owner(l?.owner), itemId: id(l?.itemId) };
+  const line = { name: str(l?.name, 80) || "פריט", qty: qty(l?.qty), price: num(l?.price) ?? 0, owner: owner(l?.owner), itemId: id(l?.itemId) };
+  // The shopping-list name this line was matched to; used to learn prices for next time.
+  const listName = str(l?.listName, 80);
+  if (listName) line.listName = listName;
+  return line;
 }
 
 function cleanTrip(t, existing = {}) {
